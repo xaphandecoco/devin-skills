@@ -1,0 +1,11 @@
+Initial commit: Devin-native port of the Trnkey skillset
+
+Six core skills (devin-init, devin-sprint, devin-e2e, devin-qa, devin-setup, devin-dfss),
+16 dev-team agent profiles with model-pinned frontmatter, shared charters and model-routing,
+and the AGENTS.md orchestrator doctrine. Adapted from TrnkeyAI/trnkey-skills for Devin CLI
+using free models (glm-5-2, swe-1-7-medium) and Devin-native tools (run_subagent, browser_preview,
+webapp-testing). Source repository unchanged.
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>

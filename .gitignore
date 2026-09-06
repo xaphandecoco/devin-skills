@@ -1,0 +1,22 @@
+# Local config (may contain secrets/tokens)
+.devin/config.local.json
+
+# Runtime state
+.devin/sprint-state.md
+.devin/sprint-plan.md
+.devin/sprint-lessons.md
+.devin/sprint-rollback.md
+.devin/sprint-deploy.md
+.devin/e2e-config.md
+.devin/e2e-state.md
+.devin/qa-config.md
+.devin/qa-state.md
+.devin/auth/
+.devin/evidence/
+
+# Local overrides
+AGENTS.local.md
+
+# OS files
+Thumbs.db
+.DS_Store

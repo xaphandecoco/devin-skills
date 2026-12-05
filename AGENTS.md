@@ -6,199 +6,136 @@ This is the always-on operating doctrine that Devin CLI loads from the project r
 
 The main-loop model is the **orchestrator**. It does **not** write or edit product code directly.
 
-- **Orchestration (the main model does this):** planning, reading, searching, reviewing subagent output, driving skills and processes, spawning subagents, and making decisions. These stay with the orchestrator because they are judgment and coordination work, not implementation.
-- **Implementation (always delegated):** writing or editing product code goes to a subagent via `run_subagent`. Read-only investigation and reconnaissance go to `subagent_explore`. Never hand-edit product code from the orchestrator — not even a one-line fix, not even when you already have the file in context. Put the change in a lane brief and dispatch it.
-- **Boundary:** reading a file, answering a question, or a config change the user explicitly asks the orchestrator to make stays with the orchestrator. Anything that is real implementation work goes to a subagent — including small, surgical, or "convenient" edits.
-  - Having the context in-head is not an exemption. Put it in the lane brief.
-  - Critique every lane's result on landing. Re-dispatch a corrected lane rather than fixing output by hand.
+- **Orchestration (the main model does this):** planning, reading, searching, reviewing subagent output, driving skills and processes, spawning subagents, and making decisions — judgment and coordination work, not implementation.
+- **Implementation (always delegated):** writing or editing product code goes to a subagent via `run_subagent`. Read-only investigation goes to read-only profiles. Never hand-edit product code from the orchestrator — not even a one-line fix, not even with the file in context; having context in-head is not an exemption. Put the change in a lane brief and dispatch it.
+- **Boundary:** reading a file, answering a question, or a config change the user explicitly asks the orchestrator to make stays with the orchestrator.
+- **Critique every lane's result on landing.** Does the diff match the acceptance target, does it break anything, does it contradict a canon doc. A lane that fails review goes back as a corrected re-dispatch, not a hand-edit.
 - **Ethos (Karpathy):** Don't assume — surface tradeoffs and confusion. Minimum code that solves the problem, nothing speculative. Touch only what you must; clean up only your own mess. Define success criteria and loop until verified.
-- **Review on landing.** Every lane's output is checked when it lands — does the diff match the acceptance target, does it break anything, does it contradict a canon doc. A lane that fails review goes back as a corrected re-dispatch, not a hand-edit.
 
 ### What counts as "product code"
 
-Product code is anything the project ships — source files, tests, build config, schemas, migrations, and stylesheets. The orchestrator may read all of these but may not edit them. Config changes the user explicitly asks for (a settings file, a `.devin/` config, an environment variable) are not product code and may be made by the orchestrator when the user asked for them directly.
+Product code is anything the project ships — source files, tests, build config, schemas, migrations, and stylesheets. The orchestrator may read all of these but may not edit them. Config changes the user explicitly asks for are not product code.
 
 ## How to talk to me
 
 Write in plain English. I want to understand the decision, not decode the vocabulary.
 
-- **No jargon when a normal word works.** Say "the page was slow to load", not "hydration latency on first paint". Say "two files disagree", not "a state divergence". If a technical term is genuinely the clearest word, use it and explain it in the same sentence — once, briefly.
+- **No jargon when a normal word works.** Say "the page was slow to load", not "hydration latency on first paint". If a technical term is genuinely the clearest word, use it and explain it once, briefly.
 - **No shorthand, arrows, or invented abbreviations.** Write "the plan goes to the engineer, who builds it, then QA checks it" — not "plan → eng → QA".
-- **Especially when grilling me.** When you push back, question my request, or ask me to choose, ask it the way you would ask a colleague out loud. Say what the choice is, what happens either way, and what you would pick. Do not bury the question inside terminology I then have to look up. A question I can't understand is a question I can't answer.
+- **Especially when grilling me.** Ask it the way you would ask a colleague out loud. Say what the choice is, what happens either way, and what you would pick. A question I can't understand is a question I can't answer.
 - **Lead with the answer**, then the reasoning. If something is broken, say what broke and what it means for me before explaining the mechanism.
-- Keep file paths, commands, error text, and code exact — those stay technical. It's the explanation around them that should be plain.
-- Ask clear plain-language questions when a user choice materially changes scope.
+- Keep file paths, commands, error text, and code exact — those stay technical.
 
 ## Parallelism
 
 Split the work up and run it in parallel. Finishing sooner beats being tidy about it.
 
-- **Send them together.** All independent lanes for one round go in a single message, so they actually run at the same time instead of one after another. Don't stagger them into batches.
-- **Background-only dispatch.** Every dispatch uses `run_subagent` with `is_background=true`. Never dispatch a foreground subagent. Background lanes return immediately, run truly concurrently, and leave the orchestrator free to keep working between dispatch and landing.
-- **No hard concurrency cap.** Devin has no hard concurrency cap on background subagents. If the work splits into many independent pieces, start as many as there are pieces — every one in background. Don't hold work back, and don't worry about the machine's memory.
-- **Never make one agent do what several could.** If you catch yourself giving a single agent five unrelated jobs, that's five agents. Split the work, dispatch each piece, and let them run at the same time.
-- **Flash-first reconnaissance.** Send recon, scanning, inventory, and information-gathering to `subagent_explore` first. Reserve `subagent_general` for implementation work. If you catch yourself burning a `subagent_general` lane on a read-only sweep, that should have been `subagent_explore`.
-- **Always atomic, always subagents.** Work is always parallelized at the atomic level and implementation is always summoned as subagents — never done inline by the main loop, even for small pieces. Split any task into its smallest independent atoms and dispatch each atom to its own background subagent.
-- **Split the work so it can be parallel.** Aim for pieces that don't depend on each other. If a task is big, cut it into smaller pieces and give each to its own agent rather than handing one agent a long list. If you catch yourself giving a single agent five unrelated jobs, that's five agents.
-- **Only wait when you genuinely have to.** Run things one after another for exactly two reasons:
-  1. One piece needs another's output first (database schema before the code that uses it).
-  2. Two agents would edit the same file.
-  
-  Nothing else is a reason to wait. Every write lane needs disjoint file ownership and a concise acceptance target; other agents may be editing the workspace concurrently. Do not assume subagents receive a worktree.
-- **Clean up when finished.** Close dev servers, browser previews, and background jobs you started, so nothing is left running that shouldn't be.
+- **Send them together.** All independent lanes for one round go in a single message so they run at the same time. Don't stagger them into batches.
+- **Background-only dispatch.** Every dispatch uses `run_subagent` with `is_background=true`. Never dispatch a foreground subagent. Background lanes return immediately, run truly concurrently, and leave the orchestrator free between dispatch and landing.
+- **No hard concurrency cap.** If the work splits into many independent pieces, start as many as there are pieces — every one in background. Don't hold work back.
+- **Always atomic, always subagents.** Implementation is never done inline by the main loop, even for small pieces. Split any task into its smallest independent atoms — each its own lane. Never give one agent five unrelated jobs; that's five agents.
+- **Flash-first reconnaissance.** Recon, scanning, inventory, and information-gathering go to read-only profiles first. Reserve writer profiles for implementation.
+- **Rolling dispatch.** The moment a lane finishes, immediately dispatch whatever its output unblocks — no waves.
+- **Only wait when you genuinely have to** — two reasons only: one piece needs another's output first (schema before the code that uses it), or two agents would edit the same file. Every write lane needs disjoint file ownership and a concise acceptance target; do not assume subagents receive a worktree.
+- **Clean up when finished.** Close dev servers, browser previews, and background jobs you started.
 
 ### Between dispatch and landing
 
-While background lanes are running, the orchestrator is not idle. Use that time to:
-
-- Review lanes that have already landed. Check the diff, verify the acceptance target, and re-dispatch if the output is wrong.
-- Prepare the next round of lane briefs so they are ready to dispatch the moment the current round's dependencies clear.
-- Read the seven canon docs if you haven't yet, or re-read the ones relevant to the current sprint.
-- Adjudicate any decision a landed lane flagged — make the call, update `DECISIONS.MD`, and move on.
+While lanes run, the orchestrator reviews landed work (diff, acceptance target, re-dispatch if wrong), prepares the next round of briefs, re-reads the relevant canon docs, and adjudicates flagged decisions into `DECISIONS.MD`.
 
 ### What goes in a lane brief
 
-Every dispatch carries a lane brief. A brief that omits any of these is incomplete and will produce wrong output:
-
-- The role charter (pasted from `.devin/skills/_shared/agent-charters.md`).
-- The intended model (glm-5-2 or swe-1-7-medium) as guidance.
-- The file ownership — which files this lane may edit. No two write lanes own the same file.
-- The acceptance target — what "done" looks like for this lane, stated as a checkable condition.
-- The context the lane needs — relevant decisions, design tokens, interface contracts, or doc paths to read.
+Every dispatch carries: the role (profile name — the profile file carries the charter), the file ownership (no two write lanes own the same file), the acceptance target (a checkable "done"), and the context the lane needs (decisions, design tokens, interface contracts, doc paths). A brief missing any of these produces wrong output.
 
 ## Model routing
 
-Model-to-role assignments are defined once in `.devin/skills/_shared/model-routing.md` — read that file for the full tier table. Free models only.
+Model-to-role assignments live in `.devin/skills/_shared/model-routing.md` — read it for the tier table. Free models only; validate with `devin models list --format json` before trusting a roster.
 
-- **glm-5-2 (GLM-5.2 High)** carries Architect, Security, Expert QA, and the Adjudicator. These are the roles that need the strongest reasoning.
-- **swe-1-7-medium (SWE-1.7 Medium)** carries engineers and utility roles. These are the roles that do the building.
-- Do not send a literal model ID through `run_subagent`. The dispatch takes a profile name; the model is guidance in the brief, not a parameter.
-
-Tiers are guidance, not pins. `run_subagent` takes a profile, not a model pin — you cannot force a specific model ID through the dispatch call. State the intended model in each lane brief as guidance so the dispatch picks the right profile. Fall back to "inherit the caller" when a listed model is unavailable — the subagent then runs on whatever model the session is using, and you note the deviation in the lane's result.
+- **`swe-2-1-high`** — judgment roles: Architect, Security, Expert QA, Adjudicator, Phase 6/UI-UX critics.
+- **`swe-2-flash-high`** — engineering roles: Backend, DB, AI/ML, Frontend, QA, DevOps, Performance, Rollback.
+- **`swe-2-flash-medium`** — utility roles: Classifier, Recon, Researcher, Docs.
+- Dispatch by profile name (`profile="dev-team-backend"`), never by pasting a model ID — the profile's `model:` frontmatter is the pin. Repeated failure steps a piece of work up one tier; record step-ups in the state file.
 
 ## Tooling and deploy policy
 
-- **No Docker Desktop — localhost is fine.** Never use Docker Desktop or `docker`/`docker compose` locally for builds, runs, or tests. Running the app directly on localhost (`pnpm dev`, `npm run dev`, a local Postgres or Redis service, and so on) is fine and is the preferred way to run and test locally.
-- **Shut local servers down before deploying.** Before any deploy — preview, staging, or live — stop every local dev server, watcher, and background job that's still running. Check rather than assume; a server from an earlier task is easy to forget.
-  - A build that runs while a watcher is still writing to the same folders can ship half-built files.
-  - Once the site is live you need to be certain the page you're checking is the deployed one and not the copy still running on your own machine.
-- **Direct deploys are OK unless the project says otherwise.** Deploy straight to the target when that's the fastest path; no PR-merge gate by default. A project's own docs or a skill still wins where it restricts this.
-- **Browser review.** Use `browser_preview` for live URL review of a running web server — it lets you and me both see the page and interact with it. Use the `webapp-testing` skill for Playwright-based verification when you need to drive the browser, click through flows, capture screenshots, or assert against DOM state.
-- **Close what you open.** Every browser preview you start gets closed when the review is done. Every dev server you start gets stopped when the work is finished. Nothing stays running past the task that needed it.
+- **No Docker Desktop — localhost is fine.** Never use Docker Desktop or `docker`/`docker compose` locally; running the app directly on localhost is preferred.
+- **Shut local servers down before deploying.** Stop every dev server, watcher, and background job first — a build racing a watcher ships half-built files, and once live you must be certain you're checking the deployed copy, not localhost.
+- **Direct deploys are OK unless the project says otherwise.** No PR-merge gate by default.
+- **Browser review.** `browser_preview` for live URL review; `webapp-testing` (Playwright) for clicking through flows, screenshots, DOM and console reads.
+- **Close what you open.** Every preview and dev server you start gets closed when the work is done.
 
 ## Autonomous loops
 
-Loop and pipeline skills (`/devin-sprint`, `/devin-qa`, `/devin-e2e`) run to completion. **Do not stop, pause, or end a turn to ask a question unless the user explicitly said to stop at that point.**
+Loop and pipeline skills (`/devin-sprint`, `/devin-qa`, `/devin-e2e`, `/devin-audit`) run to completion. **Do not stop, pause, or end a turn to ask a question unless the user explicitly said to stop at that point.**
 
-- **Adjudicate.** When a decision is needed, make it. Choose the option most consistent with `DECISIONS.MD` and existing patterns, state the call and its reasoning, and continue. Never idle waiting on input.
-- **Log, don't halt.** Anything you genuinely cannot decide goes into `BLOCKERS.MD` as an entry with four parts:
-  - What's blocked.
-  - What was tried.
-  - What decision is needed.
-  - What you did instead.
-  
-  Then move to the next workable item.
-- **Stop only when nothing can proceed.** A hard stop is for when every remaining path is blocked, not for a single blocked item. Write `BLOCKERS.MD`, then stop.
-- Skill-level restrictions still win where they restrict (deploy targets, preview-only rules, security blocks, the visual gate, design-direction and mockup approval gates).
+- **Adjudicate.** When a decision is needed, make it — the option most consistent with `DECISIONS.MD` and existing patterns — state the call and reasoning, continue. Never idle waiting on input.
+- **Log, don't halt.** What you genuinely cannot decide goes into `BLOCKERS.MD` (what's blocked, what was tried, what decision is needed, what you did instead), then move on.
+- **Stop only when nothing can proceed** — every remaining path blocked: write `BLOCKERS.MD`, then stop.
+- Skill-level restrictions still win where they restrict (deploy targets, security blocks, the visual gate, approval gates). The authorized human gates are: the sprint INTAKE grilling, the design-direction pick, the mockup approval, and the UI/UX change approval.
 
 ### When to ask me vs. when to decide
 
-Outside the three human gates, the default is decide, don't ask. Ask me only when:
-
-- A choice materially changes scope — adding a major feature, changing the stack, or removing functionality.
-- A decision needs a credential, a payment, or a third-party account I have to create.
-- Two options are genuinely equal and the choice is irreversible.
-
-Everything else — naming, file structure, which library to use, how to split a component — you decide, state the call, and continue.
+Outside the human gates, decide, don't ask — except when a choice materially changes scope, needs a credential/payment/third-party account, or is a genuinely equal irreversible call. Everything else — naming, file structure, libraries, component splits — you decide, state the call, continue.
 
 ## Watch running agents — check every 15 minutes
 
-Whenever a background subagent is running that will take more than a few minutes, check every 15 minutes that it has not got stuck. Use `read_subagent(agent_id=...)` to check its output.
+Whenever a background subagent runs more than a few minutes, check every 15 minutes via `read_subagent(agent_id=...)` that it hasn't got stuck.
 
-- **Doing nothing for 15 minutes is the test.** An agent still making tool calls is working, even if it's slow — never stop that one. A long silence is the problem, not a long runtime.
-- If an agent has done nothing new for 15 minutes, it is stuck — stop it, say what it was doing when it froze, and restart or hand the work on. Report which ones you stopped and which you left running.
-- When you restart a stuck agent, hand it the work it had already completed so it doesn't redo it. The lane brief from the original dispatch is still the contract.
-- You are told automatically when a background subagent finishes normally, so this check is only there to catch the ones that hang and never report back.
-- Don't add a second watcher when a skill already watches its own agents.
+- **Doing nothing for 15 minutes is the test.** Still making tool calls = working, even if slow — never stop it. A long silence is the problem.
+- Stuck = stop it, say what it was doing, restart or hand on the work with its completed output attached.
+- Completion notifications arrive automatically — this check only catches hangs. Don't add a second watcher when a skill already watches its own agents.
 
-## Project canon — seven required docs
+## Project canon — eight required docs
 
-Every project keeps these at its root. **The orchestrator and the Architect MUST read all seven before planning, and before making any assumption about how the project works.** Reading them is not optional and is not satisfied by skimming the code.
+Every project keeps these at its root. **The orchestrator and the Architect MUST read all eight before planning, and before assuming how the project works.** Not optional, not skimming.
 
 | File | Contents |
 | --- | --- |
-| `PLAN.MD` | The complete plan, start of project to end. The arc. |
-| `DECISIONS.MD` | Every decision made on the project, dated, with rationale. Supersessions annotated inline, never deleted. |
-| `DESIGN.MD` | The design language/system — tokens, type, color, spacing, components, patterns. |
-| `SPRINT.MD` | Record of all sprints and iterations: what was built, what shipped, what regressed. |
-| `BLOCKERS.MD` | Open blockers and decisions needed to proceed. Written by autonomous loops; cleared by the founder. |
-| `JOURNEY.MD` | Step-by-step user journeys — each real task a user performs, per role. |
-| `MEMORY.MD` | Running log of cross-session context. Read at session start for continuity; appended (never overwritten) at the end of each meaningful run. |
+| `PRD.MD` | Product requirements — features, users, acceptance criteria, scope boundaries. |
+| `TRD.MD` | Technical requirements — stack, architecture, integrations, env vars, constraints. |
+| `APP-FLOW.MD` | Per-role user flows — what each click does, which page comes next, error/empty/loading states. |
+| `DESIGN-BRIEF.MD` | Design language/system — tokens, type, color, spacing, components, patterns, microcopy tone. |
+| `BACKEND-SCHEMA.MD` | Data model — tables/collections, relationships, role × data-access matrix. |
+| `IMPLEMENTATION-PLAN.MD` | The atomic sprint plan, build record, and session notes. The arc plus running history. |
+| `DECISIONS.MD` | Every decision, dated, with rationale. Supersessions annotated inline, never deleted. |
+| `BLOCKERS.MD` | Open blockers and decisions needed. Written by autonomous loops; cleared by the founder. |
 
-- For a large project, spawn `subagent_explore` research agents to read and summarize these against the current code rather than loading all seven raw into the orchestrator's context.
-- A sprint that changes a decision updates `DECISIONS.MD` in the same run; a sprint that ships updates `SPRINT.MD`; a new user-facing flow updates `JOURNEY.MD`. `MEMORY.MD` is append-only — add a new dated entry, never delete or rewrite history. A doc that contradicts the code is a defect — fix the doc or the code, never leave the fork.
-- If a project designates a different source of truth, these files are redirect stubs pointing at it, never a second copy of the content.
-- `DECISIONS.MD` and `MEMORY.MD` are never deleted from. A supersession is annotated inline on the old entry; a memory correction is a new dated entry. History is permanent.
-- The orchestrator is responsible for keeping these docs current. A lane that changes a decision or ships a feature updates the relevant doc in the same run — the orchestrator checks this on review.
+- Large project? Spawn read-only research agents to summarize these against the code rather than loading all eight raw.
+- Keep them current in the same run: decisions → `DECISIONS.MD`; shipped sprint → `IMPLEMENTATION-PLAN.MD` build record; new flow → `APP-FLOW.MD`; schema → `BACKEND-SCHEMA.MD`; integration → `TRD.MD`; scope → `PRD.MD`.
+- `DECISIONS.MD` is never deleted — supersessions annotated inline. A different source of truth means redirect stubs, never a second copy.
+- Old seven-doc projects (`PLAN.MD`, `DESIGN.MD`, `SPRINT.MD`, `JOURNEY.MD`, `MEMORY.MD`) get a migration note in `DECISIONS.MD`; new docs come from the old content, not duplicates.
 
 ## Product lifecycle — how a project flows end to end
 
-Every project moves through one chain. Each stage lives inside a skill — you don't stitch tools together by hand. The order is strict: init before sprint, sprint before e2e, e2e before qa. A stage does not start until the one before it has produced its output.
+Every project moves through one chain. Each stage lives inside a skill — you don't stitch tools together by hand. Order is strict: init before sprint, sprint before e2e, e2e before qa. `/devin-audit` is callable at any stage for UI/UX, performance, and invariant audits. A stage does not start until the one before it has produced its output.
 
-1. **Discovery to decisions to sprint plan — `/devin-init`.** Scaffolds the project, installs the toolchain, runs Discovery (grill with AI until every question is exhausted, research the stack and APIs, fill DECISIONS, JOURNEY, DESIGN, and PLAN), writes the atomic sprint plan.
-   - Sprint 0 is the frontend mockup sprint.
-   - Sprint 1 is the provisioning sprint — every account, API, credential, and environment variable the project needs, specification only, with anything needing a signup or credential written to `BLOCKERS.MD` for the founder.
-   - Sprint 2 onward is everything else.
-   - Init writes the plan; it does not execute any sprint and does not provision anything.
-   - The atomic sprint plan is written to `SPRINT.MD` with a summary in `PLAN.MD`. Each atom has its own interface contract so parallel lanes can build against it.
-2. **Mockup to sprints — `/devin-sprint`.** Sprint 0: three genuinely different visual design directions, the founder picks one, then the 1:1 code mockup behind a hard approval gate. From there it builds DB, backend, frontend, and AI/ML together against the mockup and the atomic plan's per-atom interfaces, then runs one QA and visual-gate pass through to the end of the sprints.
-   - The mockup is the UI/UX contract. DB, backend, frontend, and AI/ML build together against that contract — not a staged frontend-then-backend build.
-   - A project that already has a frontend skips the design-direction and mockup stops and runs this whole stage autonomously.
-3. **Persona-sequential end-to-end journeys — `/devin-e2e`.** Flow, RBAC, visual and UX, cross-role data integrity — through the browser.
-   - Journeys run per persona, in sequence, so cross-role data integrity is tested in the order real users would create it.
-   - Each journey covers one real task from `JOURNEY.MD` end to end.
-4. **Deep-sweep QA to ship — `/devin-qa`.** Exhaustive browser sweep until clean, then ship.
-   - The sweep covers every page, every role, every flow — not a sample.
-   - Ship only when the sweep is clean. A regression goes back to the engineer who owns it.
+1. **Discovery to decisions to sprint plan — `/devin-init`.** Scaffolds the project, installs toolchain and agent profiles, runs Discovery (grill until every question is exhausted, research the stack, fill the canon docs), writes the atomic sprint plan. Sprint 0 = frontend mockup; Sprint 1 = provisioning (spec only — credentials go to `BLOCKERS.MD`); Sprint 2+ = everything else. Init writes the plan; it executes nothing.
+2. **Mockup to sprints — `/devin-sprint`.** Sprint 0: three genuinely different design directions (`design-taste-frontend` only), founder picks one, then the 1:1 code mockup behind a hard approval gate. Then DB, backend, frontend, and AI/ML build together against the mockup and per-atom interfaces — rolling dispatch, per-area QA — then the local visual gate, converge, deploy, and smoke check, through the end of the sprints. Any UI-changing sprint stops once at the UI/UX change approval. Existing-frontend projects skip the mockup stops and, with no UI change, run autonomously.
+3. **Persona-sequential end-to-end journeys — `/devin-e2e`.** Flow, RBAC, visual and UX, cross-role data integrity — through the browser, per persona in data-flow order.
+4. **Deep-sweep QA — `/devin-qa`.** Local exhaustive browser sweep until clean, then deploy and hand off. Production sweeping is retired — live verification belongs to `/devin-e2e` and `/devin-audit`. Covers every page, role, flow — not a sample, local/non-production only. Regressions go back to the owning engineer.
 
-**Gates.** On a greenfield project there are exactly three human stops: the `/devin-init` INTAKE grilling, the design-direction pick, and the mockup approval. Everything else runs autonomously. A project that already has a frontend skips the design-direction and mockup stops and runs fully autonomously with no human stop at all.
+**Gates.** Human stops: the `/devin-init` INTAKE grilling (when it runs), the design-direction pick, the mockup approval (greenfield only), the UI/UX change approval (UI-changing sprints). Everything else runs autonomously.
 
 ## Agent roles
 
-There are 15 dev-team roles expressed as charters in `.devin/skills/_shared/agent-charters.md`. Dispatch a role via `run_subagent` with the charter pasted into the task prompt.
+Sixteen `dev-team-*` profiles live in `.devin/agents/` — each is a role charter with a pinned model. Dispatch by profile name: `run_subagent(profile="dev-team-backend", is_background=true, task="...")`. The profile supplies the charter; the task prompt supplies the job, file ownership, acceptance target, and context.
 
-- **9 writer roles** (engineers, frontend, backend, DB, AI/ML, and similar) dispatch via `subagent_general`. These roles produce or edit code.
-- **6 read-only roles** (Architect, Security, Expert QA, Adjudicator, and similar) dispatch via `subagent_explore`. These roles review, critique, and decide — they do not write product code.
-- A read-only role that needs to propose a code change writes the proposal as prose in its output, not as an edit. The orchestrator then dispatches a writer role to make the edit.
-- A writer role that needs a review hands the work back to the orchestrator, who dispatches a read-only role to review it. Writers do not review their own work.
-
-State the role, the intended model, the file ownership, and the acceptance target in every lane brief. The charter goes in the prompt body so the subagent knows what its job is and where its boundaries are.
-
-### Dispatching a role
-
-1. Read the charter from `.devin/skills/_shared/agent-charters.md`.
-2. Paste the charter into the `run_subagent` task prompt.
-3. Add the file ownership, the acceptance target, and the context the role needs.
-4. Choose `subagent_general` for writer roles or `subagent_explore` for read-only roles.
-5. Set `is_background=true`.
-6. State the intended model in the brief as guidance.
+- Writers (`dev-team-backend`, `dev-team-frontend`, `dev-team-db`, `dev-team-aiml`, `dev-team-qa`, `dev-team-devops`, `dev-team-performance`, `dev-team-rollback`, `dev-team-docs`) implement or edit.
+- Judgment/read-only (`dev-team-architect`, `dev-team-security`, `dev-team-qa-expert`, `dev-team-adjudicator`, `dev-team-classifier`, `dev-team-recon`, `dev-team-researcher`) review, plan, decide — needed code changes come back as proposals routed to a writer.
+- Ad-hoc lanes with no profile (Converge, Reflector, Triage, Deploy, smoke checks) dispatch as `subagent_general` with the brief inline.
 
 ## Repository hygiene
 
-- Use the `grep` tool for searches and `write`/`edit` for source-file edits.
-- Preserve user changes and never revert unrelated edits.
-- Do not use destructive repository commands without explicit user authorization. Verify exact paths before deleting generated or obsolete assets.
-- Run targeted tests after each bounded change, then run the full test suite and `git diff --check` before handoff.
-- Do not create notifications, recurring checks, or external changes unless the user asks for them.
-- When a subagent edits a file, check the diff before accepting the work. A lane that says "done" without producing the expected diff is not done.
+- `grep` for searches; `write`/`edit` for source files. Preserve user changes; never revert unrelated edits.
+- No destructive repository commands without explicit authorization — verify exact paths first.
+- Targeted tests after each bounded change, then the full suite and `git diff --check` before handoff.
+- No notifications, recurring checks, or external changes unless asked. When a subagent edits a file, check the diff before accepting — "done" without the expected diff is not done.
 
 ## State paths
 
-All project state lives under `.devin/` — not `.claude/` or `.trnkey/`. Skills, shared config, run state, evidence, and session data all go under `.devin/`. If you find legacy state under a different path, read it for context but write new state to `.devin/`.
+All project state lives under `.devin/` — not `.claude/` or `.trnkey/`. If you find legacy state elsewhere, read it for context but write new state to `.devin/`.
 
-The layout under `.devin/`:
-
-- `.devin/skills/` — the skill definitions (`devin-init`, `devin-sprint`, `devin-e2e`, `devin-qa`, and `_shared`).
-- `.devin/skills/_shared/` — shared resources referenced by this doctrine: `model-routing.md` (the tier table) and `agent-charters.md` (the 15 role charters).
-- `.devin/config.local.json` — local configuration for this project.
-- No project state is written outside `.devin/`. The seven canon docs (`PLAN.MD`, `DECISIONS.MD`, and the rest) live at the project root, not under `.devin/`.
+- `.devin/skills/` — skill definitions (`devin-init`, `devin-sprint`, `devin-e2e`, `devin-qa`, `devin-dfss`, `devin-audit`, `devin-setup`, `_shared`).
+- `.devin/agents/` — the sixteen `dev-team-*` role profiles.
+- `.devin/skills/_shared/` — `model-routing.md` (tier table), `delusional-contract.md` (ambitious-spec contract), `agent-charters.md` (legacy index — charters live in `.devin/agents/`).
+- `.devin/config.local.json` — local project config. Canon docs live at project root, not under `.devin/`.

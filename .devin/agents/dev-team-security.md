@@ -1,7 +1,7 @@
 ---
 name: dev-team-security
 description: Security Reviewer — OWASP/STRIDE audit of changed code, read from disk.
-model: glm-5-2
+model: swe-2-1-high
 allowed-tools:
   - read
   - grep

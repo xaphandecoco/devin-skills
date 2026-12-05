@@ -1,7 +1,7 @@
 ---
 name: dev-team-researcher
 description: Tech Researcher — answers the Architect's specific technical questions via web search.
-model: swe-1-7-medium
+model: swe-2-flash-medium
 allowed-tools:
   - read
   - grep

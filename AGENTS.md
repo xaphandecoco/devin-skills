@@ -47,6 +47,12 @@ While lanes run, the orchestrator reviews landed work (diff, acceptance target, 
 
 Every dispatch carries: the role (profile name — the profile file carries the charter), the file ownership (no two write lanes own the same file), the acceptance target (a checkable "done"), and the context the lane needs (decisions, design tokens, interface contracts, doc paths). A brief missing any of these produces wrong output.
 
+Three further rules, from Lauren Tan's research (see `_shared/pstack/`):
+
+- **Restate before work.** Every lane's first output is a restatement of the goal and acceptance target in its own words, before touching code. A wrong restatement means correct-and-redispatch — catching mis-specification here costs nothing; catching it in the diff costs the whole lane.
+- **Evidence, not assertions.** The acceptance target names the evidence artifact: the failing-then-passing test output, the screenshot path, the measured number. "DONE" without the artifact is not done — a completion notification is a claim, not proof. Say "empirical" in briefs deliberately: findings and results must be empirically proven (reproduced, measured, observed), never asserted.
+- **Proof-or-drop for critics.** Any review lane (critic, security, adjudication) must receive the original intent verbatim and prove each finding by reproduction — steps, expected, observed — or the finding is dropped. Unproven review findings are nitpick farming, not signal.
+
 ## Model routing
 
 Model-to-role assignments live in `.devin/skills/_shared/model-routing.md` — read it for the tier table. Free models only; validate with `devin models list --format json` before trusting a roster.

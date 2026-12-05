@@ -1,7 +1,7 @@
 ---
 name: dev-team-performance
 description: Performance Engineer — advisory Phase 4 review lane for DB/data-heavy sprints; evidence-backed findings, never blocks.
-model: swe-1-7-medium
+model: swe-2-flash-high
 allowed-tools:
   - read
   - grep

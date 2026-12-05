@@ -1,7 +1,7 @@
 ---
 name: dev-team-devops
 description: DevOps Engineer — deployment, CI/CD, rollback, and capacity review for a sprint.
-model: swe-1-7-medium
+model: swe-2-flash-high
 allowed-tools:
   - read
   - grep

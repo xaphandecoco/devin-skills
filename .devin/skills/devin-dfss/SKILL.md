@@ -1,6 +1,6 @@
 ---
 name: devin-dfss
-description: "Design for Six Sigma (DMADV) analysis and plan-conformance check, run by an orchestrator-only main loop that never writes product code. Analysis mode runs the full VOC-to-CTQ pipeline against a project's decision docs with no sprint plan required and writes the dated CTQ list into DECISIONS.MD. Verify mode runs the final FMEA and the conformance check tracing the atomic sprint plan against that CTQ list. Standalone runs both modes when a plan exists, analysis alone when it does not. Persona-generated customer needs are always labelled SYNTHETIC and never outrank real VOC; every sigma figure is MODELLED, never validated, and sigma is a measure, never the pass gate. Trigger: /devin-dfss."
+description: "Design for Six Sigma (DMADV) analysis and plan-conformance check, run by an orchestrator-only main loop that never writes product code. Analysis mode runs the full VOC-to-CTQ pipeline against a project's canon docs with no sprint plan required and writes the dated CTQ list into DECISIONS.MD. Verify mode runs the final FMEA and the conformance check tracing the atomic sprint plan (IMPLEMENTATION-PLAN.MD) against that CTQ list. Standalone runs both modes when a plan exists, analysis alone when it does not. Persona-generated customer needs are always labelled SYNTHETIC and never outrank real VOC; every sigma figure is MODELLED, never validated, and sigma is a measure, never the pass gate. Trigger: /devin-dfss."
 ---
 
 # /devin-dfss — Design for Six Sigma (DMADV) Conformance Check
@@ -15,15 +15,15 @@ You (the main loop) are the **orchestrator only**. You never write or edit produ
 
 This skill runs in three ways, splitting at the same seam DMADV itself splits at: customer requirements (the CTQs) are supposed to exist before the design that gets checked against them, not after.
 
-**`analysis` mode (Phases 1 through 4 — DEFINE, MEASURE, ANALYZE, DESIGN):** runs the full VOC-to-CTQ pipeline against the project's decision docs alone. **No atomic sprint plan is required for this mode to run** — that is the entire reason for splitting it out. It reads `DECISIONS.MD`, `JOURNEY.MD`, and `PLAN.MD` (customer segments, decided scope, non-functional needs) plus whatever real customer material the founder has supplied (kickoff transcript, interview notes, survey results, support tickets — see REAL VOC FIRST below). It writes the working files under `.devin/dfss/` (Kano table, House of Quality, pairwise matrix, Pugh matrix, preliminary FMEA, Monte Carlo output), and, as the deliverable this mode exists to produce, the dated **CTQ list** into `DECISIONS.MD`. This is `/devin-init` Step 8 — it runs before the atomic sprint plan exists, so the customer's requirements drive the plan rather than judging it after the fact.
+**`analysis` mode (Phases 1 through 4 — DEFINE, MEASURE, ANALYZE, DESIGN):** runs the full VOC-to-CTQ pipeline against the project's canon docs alone. **No atomic sprint plan is required for this mode to run** — that is the entire reason for splitting it out. It reads `DECISIONS.MD`, `APP-FLOW.MD`, `PRD.MD`, `TRD.MD`, `BACKEND-SCHEMA.MD`, and `DESIGN-BRIEF.MD` (customer segments, decided scope, non-functional needs) plus whatever real customer material the founder has supplied (kickoff transcript, interview notes, survey results, support tickets — see REAL VOC FIRST below). It writes the working files under `.devin/dfss/` (Kano table, House of Quality, pairwise matrix, Pugh matrix, preliminary FMEA, Monte Carlo output), and, as the deliverable this mode exists to produce, the dated **CTQ list** into `DECISIONS.MD`. This is `/devin-init` Step 8 — it runs before the atomic sprint plan exists, so the customer's requirements drive the plan rather than judging it after the fact.
 
-**`verify` mode (Phase 5 — VERIFY):** runs the final FMEA and the conformance check — the actual pass/fail gate. **This mode requires both an atomic sprint plan and a CTQ list a prior analysis-mode pass already produced** — with no plan there is nothing to trace, and with no CTQ list there is nothing to trace it against. It reads the atomic plan (`SPRINT.MD` / `.devin/sprint-plan.md` — every atom's acceptance criteria and `Satisfies:` lines) plus the CTQ list already sitting in `DECISIONS.MD` from the analysis-mode pass. It writes the final FMEA into `.devin/dfss/`, and the round's verdict — dated, with rationale — into `DECISIONS.MD`; unresolved gaps go to `BLOCKERS.MD`. This is the tail of `/devin-init` Step 9 — the atomic plan gets built, then checked, in the same step — and it is the mode that re-runs on every later loop round (see RUNS ONCE, RE-CHECKS CHEAPLY below for exactly what re-runs).
+**`verify` mode (Phase 5 — VERIFY):** runs the final FMEA and the conformance check — the actual pass/fail gate. **This mode requires both an atomic sprint plan and a CTQ list a prior analysis-mode pass already produced** — with no plan there is nothing to trace, and with no CTQ list there is nothing to trace it against. It reads the atomic plan (`IMPLEMENTATION-PLAN.MD` / `.devin/sprint-plan.md` — every atom's acceptance criteria and `Satisfies:` lines) plus the CTQ list already sitting in `DECISIONS.MD` from the analysis-mode pass. It writes the final FMEA into `.devin/dfss/`, and the round's verdict — dated, with rationale — into `DECISIONS.MD`; unresolved gaps go to `BLOCKERS.MD`. This is the tail of `/devin-init` Step 9 — the atomic plan gets built, then checked, in the same step — and it is the mode that re-runs on every later loop round (see RUNS ONCE, RE-CHECKS CHEAPLY below for exactly what re-runs).
 
 **`standalone` (default):** invoked directly as `/devin-dfss` against any project's canon docs. If an atomic plan already exists, standalone runs analysis mode followed by verify mode in sequence — the same two passes `/devin-init` runs across its Steps 8 and 9, just back to back in one invocation. If no plan exists yet, standalone runs analysis mode alone and stops, since there is nothing yet for verify mode to check. Useful any time the plan changes enough that the CTQ trace might have broken — after a big sprint replan, before a first deploy — or any time the founder wants a CTQ list produced ahead of planning without running the rest of `/devin-init`.
 
 This document describes both hand-offs from this skill's side; wiring the actual calls inside `devin-init`'s own Step 8 and Step 9 is a separate change to that file, not made here.
 
-**No eighth canon doc is created in any mode — the project canon stays at seven.**
+**No ninth canon doc is created in any mode — the project canon stays at eight.**
 
 ---
 
@@ -79,28 +79,28 @@ The sigma level is **reported alongside as a measure — it is never the gate.**
 
 ## AGENT ROSTER
 
-Every agent is spawned with `run_subagent`, always in background (`is_background: true`). There is no dedicated `dev-team-dfss-*` definition — the same pattern `/devin-sprint` uses for its own ad hoc lanes. Use `profile: 'subagent_general'` for analyst and writer lanes, `profile: 'subagent_explore'` for read-only research lanes. State the intended model tier in the brief as guidance (the tier table lives in `skills/_shared/model-routing.md`); never hard-code a model name in this file or in a prompt. The analyst charter text each lane runs under lives in `skills/_shared/agent-charters.md` — quote the relevant charter into the brief rather than restating it here.
+Every agent is spawned with `run_subagent`, always in background (`is_background: true`). There is no dedicated `dev-team-dfss-*` profile and no `dev-team-triage` profile — the same pattern `/devin-sprint` uses for its own ad hoc lanes. Use `profile: 'subagent_general'` for analyst and writer lanes, `profile: 'subagent_explore'` for read-only research lanes. Dispatch by profile name, never by pasting a model ID — state the intended model **tier** in the brief as guidance per `_shared/model-routing.md` (the tier table: `swe-2-1-high` = judgment, `swe-2-flash-high` = engineering, `swe-2-flash-medium` = utility); when a listed profile is unavailable, fall back to "inherit the caller". The analyst charter text each lane runs under lives in `skills/_shared/agent-charters.md` — quote the relevant charter into the brief rather than restating it here.
 
-|| Phase | Agent | profile | intended-model | Skills to invoke |
+||| Phase | Agent | profile | intended tier | Skills to invoke |
 |---|---|---|---|---|---|
-| Setup | Environment Setup | `subagent_general` | `swe-1-7-medium` | `modern-python` |
-| DEFINE | Real VOC Miner | `subagent_explore` | `swe-1-7-medium` | `customer-research` |
-| DEFINE | Persona (×N, scaled per segment) | `subagent_general` | `swe-1-7-medium` | `customer-research` |
-| DEFINE | Kano Classifier | `subagent_general` | `glm-5-2` | `six-sigma-agent` |
-| MEASURE | QFD Drafter (House of Quality) | `subagent_general` | `swe-1-7-medium` | `six-sigma-agent`, `modern-python` |
-| MEASURE | Pairwise Analyst (`ahpy`) | `subagent_general` | `swe-1-7-medium` | `modern-python`, `six-sigma-agent` |
-| ANALYZE | TRIZ Resolver | `subagent_general` | `swe-1-7-medium` | `six-sigma-agent` |
-| ANALYZE | Concept Generator | `subagent_general` | `swe-1-7-medium` | `writing-plans` |
-| ANALYZE | Pugh Adjudicator | `subagent_general` | `glm-5-2` | `six-sigma-agent` |
-| ANALYZE | Preliminary FMEA Analyst | `subagent_general` | `swe-1-7-medium` | `six-sigma-agent`, `modern-python` |
-| DESIGN | Monte Carlo Analyst | `subagent_general` | `swe-1-7-medium` | `modern-python` |
-| DESIGN | SOP Writer | `subagent_general` | `swe-1-7-medium` | `writing-plans` (follow lean-six-sigma principles as methodology guidance, not a skill invocation) |
-| VERIFY | Final FMEA Analyst | `subagent_general` | `swe-1-7-medium` | `six-sigma-agent`, `modern-python` |
-| VERIFY | Conformance Auditor | `subagent_general` | `glm-5-2` | `ask-questions-if-underspecified`, `six-sigma-agent` |
-| VERIFY | Verdict Adjudicator | `subagent_general` | `glm-5-2` | `six-sigma-agent` |
-| Loop (on FAIL only) | Replanner | `subagent_general` | `swe-1-7-medium` | `writing-plans` |
+| Setup | Environment Setup | `subagent_general` | `swe-2-flash-medium` | `modern-python` |
+| DEFINE | Real VOC Miner | `subagent_explore` | `swe-2-flash-medium` | `customer-research` |
+| DEFINE | Persona (×N, scaled per segment) | `subagent_general` | `swe-2-flash-medium` | `customer-research` |
+| DEFINE | Kano Classifier | `subagent_general` | `swe-2-1-high` | `lean-six-sigma` |
+| MEASURE | QFD Drafter (House of Quality) | `subagent_general` | `swe-2-flash-high` | `lean-six-sigma`, `modern-python` |
+| MEASURE | Pairwise Analyst (`ahpy`) | `subagent_general` | `swe-2-flash-high` | `modern-python`, `lean-six-sigma` |
+| ANALYZE | TRIZ Resolver | `subagent_general` | `swe-2-flash-high` | `lean-six-sigma` |
+| ANALYZE | Concept Generator | `subagent_general` | `swe-2-flash-high` | `writing-plans` |
+| ANALYZE | Pugh Adjudicator | `subagent_general` | `swe-2-1-high` | `lean-six-sigma` |
+| ANALYZE | Preliminary FMEA Analyst | `subagent_general` | `swe-2-flash-high` | `lean-six-sigma`, `modern-python` |
+| DESIGN | Monte Carlo Analyst | `subagent_general` | `swe-2-flash-high` | `modern-python` |
+| DESIGN | SOP Writer | `subagent_general` | `swe-2-flash-high` | `writing-plans` (follow lean-six-sigma principles as methodology guidance, not a skill invocation) |
+| VERIFY | Final FMEA Analyst | `subagent_general` | `swe-2-flash-high` | `lean-six-sigma`, `modern-python` |
+| VERIFY | Conformance Auditor | `subagent_general` | `swe-2-1-high` | `ask-questions-if-underspecified`, `lean-six-sigma` |
+| VERIFY | Verdict Adjudicator | `subagent_general` | `swe-2-1-high` | `lean-six-sigma` |
+| Loop (on FAIL only) | Replanner | `subagent_general` | `swe-2-flash-high` | `writing-plans` |
 
-**Tier assignment, as decided by the project owner:** persona agents run on `swe-1-7-medium` — there can be up to a hundred of them, and each is answering one narrow question, so the cheapest reliable tier is the right one. Research and drafting (mining real VOC, building the House of Quality, running the pairwise comparison, resolving TRIZ contradictions, generating concepts, the preliminary and final FMEA, the Monte Carlo run, the SOP) run on `swe-1-7-medium` — real analytical and writing work, one pass each. Classification, adjudication, and critique (the Kano classifier's judgment calls, the Pugh matrix's winner selection, the conformance audit, and the final pass/fail verdict) run on `glm-5-2` — these are exactly the calls where a wrong judgment is expensive to unwind later, the same reasoning `/devin-sprint` uses to keep its Architect and Security roles on the top tier.
+**Tier assignment, as decided by the project owner:** persona agents and the read-only VOC/recon lanes run on `swe-2-flash-medium` (utility) — there can be up to a hundred personas, and each is answering one narrow question, so the cheapest reliable tier is the right one. Research, drafting, and computation (mining real VOC, building the House of Quality, running the pairwise comparison, resolving TRIZ contradictions, generating concepts, the preliminary and final FMEA, the Monte Carlo run, the SOP, the Replanner) run on `swe-2-flash-high` (engineering) — real analytical and writing work, one pass each. Judgment calls — Kano classification, the Pugh matrix's winner selection, the conformance audit, and the final pass/fail verdict — run on `swe-2-1-high` — these are exactly the calls where a wrong judgment is expensive to unwind later, the same reasoning the tier table uses to keep Architect, Security, and QA-expert lanes on the judgment tier. If a lane fails twice on its tier, step it up one tier per the escalation rule in `model-routing.md` and record the step-up in the state file.
 
 ---
 
@@ -153,7 +153,7 @@ VENV=.devin/dfss/.venv
 *Analysis mode.*
 
 ### 1a. Customer segmentation
-Read `DECISIONS.MD`, `JOURNEY.MD`, and `PLAN.MD` for the customer segments and roles already decided for this project (each persona/role in `JOURNEY.MD` is a candidate segment).
+Read `DECISIONS.MD`, `APP-FLOW.MD`, and `PRD.MD` for the customer segments and roles already decided for this project (each persona/role in `APP-FLOW.MD` is a candidate segment).
 
 ### 1b. Real VOC first
 Before summoning a single persona, spawn the **Real VOC Miner** (`run_subagent(profile='subagent_explore', is_background=true)`) to mine whatever real customer material the project already has: the kickoff transcript `/devin-init` Step 7b collected (`.devin/discovery/transcript.md`), plus any interview notes, survey results, or support tickets the founder supplies. Every need extracted here is tagged `REAL`. Personas (1c) exist only to probe segments this real material never touched — they never re-cover ground the real material already settled.
@@ -187,7 +187,7 @@ Output: the Kano table — one row per need, its category, its Better/Worse coef
 *Analysis mode.*
 
 ### 2a. QFD / House of Quality
-Spawn the **QFD Drafter** to build the House of Quality: rows are customer needs from the Kano table (with their source tags and importance carried in), columns are the technical characteristics (the CTQs) the project can actually design against, and the relationship matrix uses the standard **1 / 3 / 9** scale (weak / medium / strong relationship, 0 for none). When `JOURNEY.MD` declares a per-journey HEART-style signal plus target, it feeds the CTQ derivation directly — the signal becomes (or weights) a technical characteristic and its target seeds the spec limit. Technical importance is a weighted matrix multiply, not a guess:
+Spawn the **QFD Drafter** to build the House of Quality: rows are customer needs from the Kano table (with their source tags and importance carried in), columns are the technical characteristics (the CTQs) the project can actually design against, and the relationship matrix uses the standard **1 / 3 / 9** scale (weak / medium / strong relationship, 0 for none). When `APP-FLOW.MD` declares a per-flow HEART-style signal plus target, it feeds the CTQ derivation directly — the signal becomes (or weights) a technical characteristic and its target seeds the spec limit. Technical importance is a weighted matrix multiply, not a guess:
 
 `TechnicalImportance_j = Σ_i (CustomerImportance_i × Relationship_ij)`
 
@@ -213,13 +213,13 @@ Spawn the **TRIZ Resolver**. Encode the classic Altshuller 39×39 contradiction 
 **Warning, binding:** use only the classic Altshuller-era matrix. Later commercial revisions — Mann's "Matrix 2003" and "Matrix 2010" — are separately copyrighted and must not be encoded or used here.
 
 ### 3b. Concept generation
-Spawn the **Concept Generator** to draft candidate design concepts against the CTQ list and the TRIZ-resolved trade-offs, informed by the approach the project has already settled on in its decision docs — the architecture summary and tech stack in `PLAN.MD`, the design system in `DESIGN.MD`, and the user journeys in `JOURNEY.MD`. In analysis mode this is genuinely designing against those decisions, not checking a plan that exists — no atomic sprint plan exists yet at this point (see OPERATING MODES). When an atomic sprint plan DOES already exist — a standalone invocation running against a project that has already been planned — its approach is read as an additional input to the concepts, not the sole one.
+Spawn the **Concept Generator** to draft candidate design concepts against the CTQ list and the TRIZ-resolved trade-offs, informed by the approach the project has already settled on in its canon docs — the architecture summary and tech stack in `TRD.MD`, the design language in `DESIGN-BRIEF.MD`, the scope in `PRD.MD`, and the user flows in `APP-FLOW.MD`. In analysis mode this is genuinely designing against those decisions, not checking a plan that exists — no atomic sprint plan exists yet at this point (see OPERATING MODES). When an atomic sprint plan DOES already exist — a standalone invocation running against a project that has already been planned — its approach is read as an additional input to the concepts, not the sole one.
 
 ### 3c. Pugh matrix
 Spawn the **Pugh Adjudicator** to score each candidate concept against a **datum**, chosen in this order:
 
 1. The atomic sprint plan's approach, when one already exists (a standalone invocation running against a project that has already been planned).
-2. Otherwise, the approach already implied by the decision docs — the architecture and stack in `PLAN.MD` plus the design system in `DESIGN.MD`. This is the normal case at `/devin-init` Step 8, where no atomic plan exists yet.
+2. Otherwise, the approach already implied by the canon docs — the architecture and stack in `TRD.MD` plus the design language in `DESIGN-BRIEF.MD`. This is the normal case at `/devin-init` Step 8, where no atomic plan exists yet.
 3. Only if neither of the above gives a usable baseline, the strongest generated concept becomes the datum — and the report must say plainly that the datum was self-selected, because a Pugh matrix scored against one of its own candidates tells you the concepts' relative order but nothing about whether any of them beats what the project was already going to do.
 
 Score each concept against the chosen datum across the CTQs, using the standard `+` / `S` (same) / `−` scoring. Sum each concept's score relative to the datum. Build a **super-concept** from the winning elements across the top-scoring concepts — the Pugh method's own point is that the best answer is usually a recombination, not a single as-generated concept.
@@ -253,7 +253,7 @@ State plainly: a real production pilot batch has no planning-time equivalent —
 
 ## PHASE 5 — VERIFY
 
-*Verify mode. Reads the atomic sprint plan (`SPRINT.MD` / `.devin/sprint-plan.md`) plus the CTQ list a prior analysis-mode pass wrote into `DECISIONS.MD` — this phase does not run until both exist.*
+*Verify mode. Reads the atomic sprint plan (`IMPLEMENTATION-PLAN.MD` / `.devin/sprint-plan.md`) plus the CTQ list a prior analysis-mode pass wrote into `DECISIONS.MD` — this phase does not run until both exist.*
 
 ### 5a. Final FMEA
 Spawn the **Final FMEA Analyst** to re-run FMEA against the design as it stands after DESIGN (4a–4c may have surfaced new failure modes on the numeric CTQs), same AIAG-VDA Action Priority method as 3d.
@@ -284,5 +284,5 @@ On FAIL, follow the LOOP procedure in PASS BAR AND LOOP above (Replanner, re-che
 - **AIAG-VDA Action Priority, not RPN, decides FMEA prioritization** — RPN is reported for reference only, per the FMEA METHOD note in VERIFY.
 - **Only the classic Altshuller TRIZ matrix is used** — the 2003/2010 commercial revisions are out of scope on copyright grounds.
 - **The sigma level is always a measure, never the gate** — the pass bar is CTQ coverage plus unmet Must-be needs, full stop.
-- **No eighth canon doc.** The CTQ list and verdicts live in `DECISIONS.MD`; gaps live in `BLOCKERS.MD`; everything else stays under `.devin/dfss/`.
+- **No ninth canon doc.** The CTQ list and verdicts live in `DECISIONS.MD`; gaps live in `BLOCKERS.MD`; everything else stays under `.devin/dfss/`.
 - **Dispatch every lane in background.** Parallel work (e.g. the persona wave, or the two FMEA passes when both are due) is one message with multiple `run_subagent(..., is_background=true)` calls; the persona wave is dispatched in batches rather than literally all at once, so no single message blocks on a hundred completions. Sequential work (a phase that depends on the prior phase's output) is separate messages, matching the parallelism doctrine the other Devin skills already use.

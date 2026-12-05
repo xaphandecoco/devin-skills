@@ -1,7 +1,7 @@
 ---
 name: dev-team-classifier
 description: Classifier — classifies the incoming spec as patch or full-sprint (Phase 0.5) so the orchestrator routes the right phase pipeline.
-model: swe-1-7-medium
+model: swe-2-flash-medium
 allowed-tools:
   - read
   - grep

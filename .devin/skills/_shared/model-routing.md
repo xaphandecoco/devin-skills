@@ -25,6 +25,14 @@ Devin CLI has no hard concurrency cap on background subagents. Dispatch every in
 - Ad-hoc lanes with no dev-team profile (Converge, Reflector, Triage, Deploy, smoke checks) → `profile="subagent_general"` with the charter/brief pasted inline, intended model from the tier table.
 - Lane briefs carry: the role charter (from `_shared/agent-charters.md` or the profile file itself), file ownership, the acceptance target, and needed context. Profiles already contain their charter — paste the profile's task instructions, not a duplicate charter.
 
+### Profile availability — session-start snapshot
+
+Custom profiles (`dev-team-*`, `tier-*`) are enumerated from `.devin/agents/` (project) and `%APPDATA%\devin\agents\` (global Windows) **when the session starts**. `devin doctor` reads them fresh every run, so "doctor: pass" does NOT prove the running session can dispatch them. If `run_subagent` returns `Unknown subagent profile '<name>'`, the session predates the profile install — do not retry:
+
+1. Fall back for the rest of the session: write lanes → `subagent_general`, read-only lanes → `subagent_explore`, and state the intended tier in the brief as guidance (the runtime picks the actual model — `subagent_general` inherits the parent's model, `subagent_explore` uses `agent.subagent_model`).
+2. Record the deviation in the state file (`profile_fallback: <profile> → <builtin>`).
+3. Tell the user once: "Agent profiles were installed after this session started — restart your Devin session to enable tiered dispatch." A new session picks them up with no other changes.
+
 ## Tool replacements (Trnkey → Devin)
 
 | Trnkey tool | Devin equivalent |

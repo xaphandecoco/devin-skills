@@ -1,6 +1,6 @@
 ---
 name: devin-audit
-description: "Callable audit skill — NOT a pipeline stage. Runs parallel read-only audit lanes against any target (local app, branch, codebase) and reports severity-ranked findings; fixes are proposals routed back through the orchestrator to owning dev-team-* engineer profiles, never edited by audit lanes. Five audit types: UI/UX (webapp-testing + design-taste-frontend critique + WCAG 2.2 AA), performance (web.dev metrics + best-practices sweeps + measurable baseline), invariant/property (bug-history mining + property-test proposals shown able-to-fail), security (semgrep + sharp-edges + fp-check triage + supply-chain audit), and delusional playbooks (four contract shapes from _shared/delusional-contract.md). Invocable standalone via /devin-audit <target>, or referenced by devin-sprint, devin-e2e, and devin-qa. Trigger: /devin-audit."
+description: "Callable audit skill — NOT a pipeline stage. Runs parallel read-only audit lanes against any target (local app, branch, codebase) and reports severity-ranked findings; fixes are proposals routed back through the orchestrator to owning dev-team-* engineer profiles, never edited by audit lanes. Seven audit types: UI/UX (webapp-testing + design-taste-frontend critique + WCAG 2.2 AA), performance (web.dev metrics + best-practices sweeps + measurable baseline), invariant/property (bug-history mining + property-test proposals shown able-to-fail), security (semgrep + sharp-edges + fp-check triage + supply-chain audit), delusional playbooks (four contract shapes from _shared/delusional-contract.md), prose audit (agent-facing docs audited against _shared/pstack/no-prose.md — restated claims classified and proposed for deletion or enforcement), and skill eval (blind A/B prune-or-keep per skill, on a manual cadence). Invocable standalone via /devin-audit <target>, or referenced by devin-sprint, devin-e2e, and devin-qa. Trigger: /devin-audit."
 ---
 
 # /devin-audit — callable audit skill
@@ -12,7 +12,7 @@ You (the main loop) are the **orchestrator only** — a thin dispatcher and repo
 ## OPERATING MODES
 
 - **`/devin-audit <target>`** — classify the target, pick the audit type(s), run the lanes, report findings. Target can be a URL/surface, a route, a module, a branch/PR, a dependency set, or "everything" (full audit).
-- **`/devin-audit <target> --type <ui|perf|invariant|security|delusional>`** — force a specific audit type.
+- **`/devin-audit <target> --type <ui|perf|invariant|security|delusional|prose|skill-eval>`** — force a specific audit type.
 - **`/devin-audit status`** — print current audit state from `.devin/audit-state.md` if present; take no action.
 
 When invoked by another skill (e.g. devin-e2e mid-journey, devin-qa on a suspect surface), the caller names the audit type and target; run exactly that scope and return the findings report to the caller — do not start a full audit.
@@ -35,7 +35,7 @@ All audit state and evidence lives under `.devin/`:
 
 ## AUDIT TYPES
 
-Pick by request (`--type`) or classify the target. Multiple types may run in one invocation when the target warrants it (e.g. a full audit = all four evidence types; delusional playbooks run separately, each under its own contract and approval gate).
+Pick by request (`--type`) or classify the target. Multiple types may run in one invocation when the target warrants it (e.g. a full audit = the four evidence types UI/perf/invariant/security; delusional playbooks run separately, each under its own contract and approval gate; prose audit and skill eval run on their own cadence — see below).
 
 ### 1. UI/UX audit
 
@@ -86,6 +86,36 @@ Ambitious specs executed under `_shared/delusional-contract.md` — read that fi
 4. **Invariant discovery** — "find implicit invariants": read-only discovery; each invariant proved or counterexampled.
 
 Each playbook run fills the full contract (target, baseline, hard invariant, proof bar, honest floor, scope boundary, approval point) **before dispatch**, and stops at its `APPROVAL POINT` for founder sign-off. Non-production targets only for anything that mutates; hillclimb/deletion lanes that touch code are dispatched to the owning engineer profiles (`dev-team-performance`, `dev-team-backend`, `dev-team-frontend`) as normal fix lanes — the audit skill writes the contract and judges the result, it does not implement.
+
+### 6. Prose audit
+
+Agent-facing markdown — `AGENTS.md`, skill files, rules files, canon docs — is a liability when it restates what code, tests, or lint could enforce: every redundant line is context the agent pays for on every run, and prose drifts from code silently. Reference procedure: `_shared/pstack/no-prose.md` (being added concurrently — read it before running this audit type).
+
+- **Inventory:** every claim in the project's agent-facing docs, enumerated claim-by-claim in a lane's evidence file — not skimmed.
+- **Classify** each claim into exactly one bucket:
+  - **restates-code** — the code/tests already say it → propose deletion.
+  - **mechanically-enforceable** — a lint, test, or CI check could enforce it → propose the enforcement *and* the prose deletion (prose kept until enforcement lands).
+  - **irreducible-judgment** — genuinely requires agent judgment → keep, but propose compression to the shortest form that still carries the judgment.
+- **Blinded ablation before deleting anything load-bearing:** where feasible, run the agent on a representative task with and without the candidate passage and compare outcomes. If the agent performs no worse without it, the passage was not earning its context → deletion is justified. Record the ablation evidence in the lane's evidence dir.
+- **Findings as proposals, never auto-applied:** prose audit output is a findings report with proposed edits — canon doctrine and `AGENTS.md` changes go through the normal adjudication/proposal path like every other audit fix. The audit skill does not edit these docs.
+- **Lanes:** inventory/classification via `subagent_explore` or `dev-team-recon` (utility tier); ablation design and judgment via `dev-team-qa-expert` / `dev-team-adjudicator`.
+
+### 7. Skill eval (prune-or-keep)
+
+Skills must earn their context — they get pruned when they don't. This is a **manual cadence** audit (e.g. per quarter, or when the skill list grows), not a per-sprint check.
+
+- **Procedure:** pick one skill → devise a small representative task that exercises what the skill claims to do → run a blind A/B: one agent with the skill loaded, one without → score both outputs against a written rubric by a judge who does not know which output is which → record a keep/prune recommendation with the rubric scores and the task used as evidence.
+- **Judge blindness is load-bearing:** the scoring lane must not know which output came from which condition; anonymize outputs before scoring.
+- **Output:** one recommendation per skill evaluated — `keep`, `prune`, or `revise` — each with evidence, recorded in the run's `FINDINGS.md`. Pruning itself is a separate proposal routed through the normal fix path; the audit recommends, it does not delete skills.
+- **Lanes:** task design and A/B execution via `subagent_explore` / `dev-team-recon`-style utility lanes (the agent-under-test can be `subagent_general`); rubric scoring via a judgment-tier lane (`dev-team-qa-expert` / `dev-team-adjudicator`) kept blind to condition.
+
+## FORMAL-VERIFICATION TRIGGER
+
+When an audit surface involves **races, state machines, parsers, money/math invariants, or high-blast-radius concurrency**, the audit **MAY recommend formal verification** — TLA+/Lean-style model checking of the specific property in question. This is a **documented gate, not a capability**: the tooling is heavy and is adopted only per explicit decision.
+
+- **The trigger must name the specific property** (e.g. "no two concurrent checkouts oversell the last unit") and **why empirical tests are insufficient** (the failure needs an interleaving/property tests can't reach, the state space defeats example-based coverage, a money invariant must hold under all inputs).
+- **Reference, not vendored:** upstream pstack has a `create-formal-verification-skill`; it is **NOT currently vendored** in this repo. A recommendation names the property and the gap — adoption is a separate explicit decision, never an automatic follow-on.
+- Findings of this kind are reported as `hypothesis`-class proposals with the named property and insufficiency argument in EVIDENCE, routed for adjudication like any other finding.
 
 ## DISPATCH
 

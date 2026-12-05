@@ -339,11 +339,20 @@ Write real content into the stubs (delegate the writing to background subagents 
 - **BACKEND-SCHEMA.MD** — the initial data model: entities/tables implied by "what data is collected" in 7c, their relationships, and the role × data-access matrix.
 - If a doc already has real content (an existing project whose docs Step 6 preserved), MERGE into it — append new decisions/flows and annotate changes rather than deleting or rewriting, exactly as the DECISIONS supersession rule requires. The exhaustion gate then means "no gaps remain," not "rewritten from scratch."
 
-### 7g. Exhaustion gate (end of discovery)
+### 7g. Feature map
 
-Do not finish discovery until BOTH are true:
+Before init hands off, generate `.devin/feature-map.md` — a compressed markdown index of the product: every feature, per-role where relevant, and how a user reaches it (entry point -> flow). Lanes read this map instead of grep-ing raw code during sprints: a raw grep drags tech debt and bad patterns into the context window, while the map is precomputed high-signal context. It is written from the now-complete canon docs (`APP-FLOW.MD`, `PRD.MD`, `BACKEND-SCHEMA.MD`) plus the discovery transcript — delegate the writing to a background subagent the same way 7f does.
+
+**Verify-mode check.** At the exhaustion gate (7h) and again whenever the map is relied on, confirm it exists and covers the canon flows — every flow in `APP-FLOW.MD` has an entry, and no flow is described that the canon docs don't support.
+
+**Refresh hook.** The map goes stale the moment a sprint ships a new flow. It must be regenerated at sprint close — the sprint-close docs lane owns this refresh — so downstream sprints always read a current map rather than a discovery-time snapshot.
+
+### 7h. Exhaustion gate (end of discovery)
+
+Do not finish discovery until ALL are true:
 - Every grilling question is answered or logged to `BLOCKERS.MD`.
 - `DECISIONS.MD`, `APP-FLOW.MD`, `DESIGN-BRIEF.MD`, `PRD.MD`, `TRD.MD`, and `BACKEND-SCHEMA.MD` contain real content — no `## TODO` stubs left in those six. (`IMPLEMENTATION-PLAN.MD` is exempt here — Step 9 fills it.)
+- `.devin/feature-map.md` exists and covers the canon flows in `APP-FLOW.MD` (7g).
 
 This is the end of discovery, not the end of init — Step 8 follows, running the DFSS analysis on these now-completed canon docs to produce the CTQ list. Step 9 then builds the atomic sprint plan into `IMPLEMENTATION-PLAN.MD` to satisfy that list, and its Verify gate at the end checks the finished plan for DFSS conformance; a failed check can send the process back to this grilling (7c) and then back into Step 9's drafting to replan before init moves on. Init doesn't finish until Step 9's Verify gate also completes. The next command after init is `/devin-sprint`, which — on a greenfield project — first presents three visual directions built from DESIGN-BRIEF.MD (Sprint 0 in the atomic plan Step 9 writes) for the founder to choose from, and only then builds the approved mockup and runs the sprints.
 
@@ -448,6 +457,7 @@ Print a summary of what was done:
 - Eight canon docs created: PRD.MD, TRD.MD, APP-FLOW.MD, DESIGN-BRIEF.MD, BACKEND-SCHEMA.MD, IMPLEMENTATION-PLAN.MD, DECISIONS.MD, BLOCKERS.MD — or, on a migrated project, which new docs were seeded from the old seven and the migration note written to DECISIONS.MD
 - Discovery transcript captured (user-provided or live Q&A)
 - Grilling exhausted — canon docs filled
+- Feature map built: `.devin/feature-map.md` (refreshed at sprint close when flows ship)
 - Design system chosen: `<name>`
 - Knowledge graph built: graph.html, GRAPH_REPORT.md, graph.json
 
